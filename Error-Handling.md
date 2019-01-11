@@ -1,3 +1,6 @@
+
+### Overview
+
 The default error handling is very simple. Let's look at
 a simple example that does not use the `easy` module.
 
@@ -6,7 +9,8 @@ a simple example that does not use the `easy` module.
 # use combine::parser::Parser;
 # use combine::error::StringStreamError;
 
-assert_eq!(Err(StringStreamError::UnexpectedParse), char('s').parse("e"));
+assert_eq!(Err(StringStreamError::UnexpectedParse), 
+           char('s').parse("e"));
 ```
 
 The parser expects an 's' literal, but the input is "e", so the parser returns an error. The exact error is `StringStreamError::UnexpectedParse` and only says that we got a parser error somewhere for an unspecified reason. If we are parsing for example a config file with a syntax error, this information wouldn't help us at all fixing the config file.
@@ -14,7 +18,7 @@ The parser expects an 's' literal, but the input is "e", so the parser returns a
 `combine` uses this simple error strategy to support `no_std` environments, but its error handling is extensible.
  You can very easily opt in into more precise error messages by using the `easy` machinery.
 
-```
+```rust
 # use combine::parser::char::char;
 # use combine::parser::Parser;
 # use combine::stream::state::State;
@@ -31,9 +35,9 @@ Expected `s`
 
 The input data is wrapped in `State` to make the position information line and column based. Otherwise the position would simply point to some memory address ("Parse error at 0x55e618410520"), which would not be reproducible within tests.
 
-For `&[T]` input, or if line and column indication don't make sense for your application, you can use `transform_position()` instead of the `State` wrapper to map the memory address based position to an offset. This requires a reference to the input slice. If you don't have that because your data source is `Iterator` based, you can get the same effect by wrapping the input with `State::with_positioner(input, IndexPositioner)`. By the way: `.parse(easy::Stream(input))` is equivalent to .easy_parse(input).
+For `&[T]` input, or if line and column indication don't make sense for your application, you can use `transform_position()` instead of the `State` wrapper to map the memory address based position to an offset. By the way: `.parse(easy::Stream(input))` is equivalent to .easy_parse(input).
 
-```
+```rust
 # use combine::parser::char::char;
 # use combine::parser::Parser;
 # use combine::stream::easy;
@@ -47,11 +51,12 @@ assert_eq!(
 "Parse error at 0
 Unexpected `e`
 Expected `s`
-",
-    formatted_err
-);
-}
+", formatted_err );
 ```
+
+`translate_position()` requires a reference to the input slice. If you don't have that because your data source is `Iterator` based, you can get the same effect by wrapping the input with `State::with_positioner(input, IndexPositioner)`. 
+
+### The error traits
 
 Its time to look behind the curtain.
 
@@ -61,17 +66,17 @@ For errors in `combine`, there are two traits: `error::ParseError` and `error::S
 
 `combine` implements these traits for the following types, but you could add your own types and implementations as well:
 
-```
-impl StreamError for StringStreamError
-impl ParseError  for StringStreamError    type StreamError = Self
+```rust
+impl StreamError for StringStreamError {} 
+impl ParseError  for StringStreamError { type StreamError = Self }
 
-impl StreamError for UnexpectedParse
-impl ParseError  for UnexpectedParse      type StreamError = Self
+impl StreamError for UnexpectedParse   {}
+impl ParseError  for UnexpectedParse   { type StreamError = Self }
 
-impl StreamError for easy::Error
-impl ParseError  for easy::Error          type StreamError = Self
+impl StreamError for easy::Error       {}
+impl ParseError  for easy::Error       { type StreamError = Self }
 
-impl ParseError  for easy::Errors         type StreamError = easy::Error
+impl ParseError  for easy::Errors      { type StreamError = easy::Error }
 
 ```
 
@@ -90,11 +95,11 @@ some `map_err()` calls in its implementation and that's it. That is what the inp
 
 Because the parser can access the error type, and the error traits define a few constructor
 methods, the parser can create and return new errors when needed. Some constructors take
-metadata. It is up to the error type implementation to store or ignore this metadata.
+meta data. It is up to the error type implementation to store or ignore this meta data.
 
 These are the two error traits:
 
-```
+```rust
 trait StreamError<Item, Range>: Sized + PartialEq {
 
     // CONSTRUCTORS
@@ -163,22 +168,62 @@ The documentation of `StreamError` states:
 "`StreamError` represents a single error returned from a `Stream` or a `Parser`.
 Usually multiple instances of `StreamError` are composed into a `ParseError` to build the final error value."
 
+### Minimal errors and maximal performance
 
 Now let's look at the implementations:
 
-```
+```rust
 pub enum UnexpectedParse {
     Eoi,
     Unexpected,
 }
 ```
-When an `UnexpectedParse` is contructed, it  
 
+`UnexpectedParse` is the minimal error type for all input types except `&str`.
 
-```
+When a new `UnexpectedParse` is contructed, for example with `Error::unexpected_range(some_range)`, the range information is not used, and the new error is just a `UnexpectedParse::Unexpected`. The same applies to all other constructors except for `end_of_input()`, which becomes `UnexpectedParse::Eoi`. The "end of input" error needs special handling because it is part of the partial parsing machinery. The parser may ask the error type with `e.is_unexpected_end_of_input()`, if the reason was Eoi. The Eoi information must be OR-ed when adding adding/merging multiple `StreamError`s into a `ParseError`. 
+
+```rust
 pub enum StringStreamError {
-    UnexpectedParse,n
+    UnexpectedParse,
     Eoi,
     CharacterBoundary,
 }
 ```
+
+`StringStreamError` is the minimal error type for `&str` input. It has the additional variant `CharacterBoundary`. When handling utf-8 encoded data and taking slices by byte offset, it is possible to create illegal strings. See [split_at](https://doc.rust-lang.org/std/primitive.str.html#method.split_at
+). I will not explain this further because it is mostly an implementation detail like `Eoi`.
+
+### Informative errors with `easy`
+
+That was the default error parsing. Now we take a look what errors are used when we wrap our input in `easy::Stream`.
+
+Mainly, the inputs associated type `Errors` becomes `easy::Errors`. Because of convenience, you will see the `easy::ParseError` type instead, but they are the same. 
+
+All the constructors from the `StreamError` trait map into the respective variants of `easy::Error`. Multiple errors are collected into the `Vec` inside of `easy::Errors.` The data structures are all `pub`, so you can access all the fields for inspection. The error also implements `Display`, `Debug` and `std::error::Error`.
+
+```rust
+type easy::ParseError<S> = easy::Errors<...... >;
+
+// I = input::Item, R = input::Range, P = input::Position
+pub struct easy::Errors<I, R, P> {  // `ParseError`
+    pub position: P,
+    pub errors: Vec<Error<I, R>>,
+}
+
+pub enum easy::Error<T, R> {        // `StreamError`
+    Unexpected(Info<T, R>),
+    Expected(Info<T, R>),
+    Message(Info<T, R>),
+    Other(Box<dyn StdError + Send + Sync>),
+}
+
+pub enum easy::Info<T, R> {  
+    Token(T),
+    Range(R),
+    Owned(String), // Note: There exists another `Info` without the `Owned` variant
+    Borrowed(&'static str),
+}
+```
+
+Usage examples were given at the beginning of the error chapter. You may now understand them better. If you want to implement your own Error type, take a look at the source code of the `easy` module.
