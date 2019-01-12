@@ -5,7 +5,7 @@
 
 A parser is a thing that turns some input (for example a `&str`) into some output (for example `(i32, Vec<i32>)`) by applying an algorithm.
 
-"combinator" refers to a special way of defining the exakt algorithm for a parser. If you write a parser from scratch, you usually end up with a big state machine and lots of slice handling. On the other hand, "combinators"  define the parser combining small building blocks. This is how it looks like:
+"combinator" refers to a special way of defining the exakt algorithm for a parser. If you write a parser from scratch, you usually end up with a big state machine and lots of slice handling. In constrast, a parser combinator defines the final parser by combining small building blocks. This is how it looks like:
 
 ```rust
 # use combine::parser::range::{range, take_while1};
@@ -17,7 +17,7 @@ let input = "Hammer, Saw, Drill";
 // a chain of alphabetic characters
 let tool = take_while1(|c : char| c.is_alphabetic());
 
-// may `tool`s, seperated by ", "
+// many `tool`s, seperated by ", "
 let mut tools = sep_by(tool, range(", "));
 
 let output : Vec<&str> = tools.easy_parse(input).unwrap().0;
