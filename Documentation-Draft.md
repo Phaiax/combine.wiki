@@ -31,7 +31,7 @@ Note: From now on, I will no longer use the term 'building block', but instead c
 
 ## Tutorial
 
-Learn `combine` with the not so quick [Quickstart Tutorial](Tutorial.md).
+Learn `combine` with the not so quick [Quickstart Tutorial](Tutorial).
 
 ## Inner machinery
 
