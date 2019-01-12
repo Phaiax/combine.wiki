@@ -1,4 +1,5 @@
 
+From the rust code viewpoint, a parser is a type that implements the `Parser` trait.
 
 
 
