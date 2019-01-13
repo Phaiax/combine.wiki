@@ -104,21 +104,21 @@ trait StreamError<Item, Range>: Sized + PartialEq {
 
     // CONSTRUCTORS
 
+    fn unexpected               (info:  Info<Item, Range>) -> Self { ... }
     fn unexpected_token         (token: Item)              -> Self;
     fn unexpected_range         (token: Range)             -> Self;
-    fn unexpected_message       (msg:   impl Display)      -> Self
+    fn unexpected_message       (msg:   impl Display)      -> Self;
+    fn unexpected_static_message(msg:   &'static str)      -> Self { ... }
+    fn expected                 (info:  Info<Item, Range>) -> Self { ... }
     fn expected_token           (token: Item)              -> Self;
     fn expected_range           (token: Range)             -> Self;
     fn expected_message         (msg:   impl Display)      -> Self;
+    fn expected_static_message  (msg:   &'static str)      -> Self { ... }
+    fn message                  (info:  Info<Item, Range>) -> Self { ... }
     fn message_token            (token: Item)              -> Self;
     fn message_range            (token: Range)             -> Self;
     fn message_message          (msg:   impl Display)      -> Self;
-    fn unexpected               (info:  Info<Item, Range>) -> Self { ... }
-    fn unexpected_static_message(msg:   &'static str)      -> Self { ... }
-    fn expected                 (info:  Info<Item, Range>) -> Self { ... }
-    fn expected_static_message  (msg:   &'static str)      -> Self { ... }
     fn message_static_message   (msg:   &'static str)      -> Self { ... }
-    fn message                  (info:  Info<Item, Range>) -> Self { ... }
     fn end_of_input             ()                         -> Self { ... }
     fn other<E>                 (err:   impl StdError + .) -> Self { ... }
 

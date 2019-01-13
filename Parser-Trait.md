@@ -26,8 +26,6 @@ pub trait Parser {
     fn skip<P2>(self, p: P2) -> Skip<Self, P2> { ... }
     fn and<P2>(self, p: P2) -> (Self, P2) { ... }
     fn or<P2>(self, p: P2) -> Or<Self, P2> where P2 and P1 have the same Output { ... }
-    fn iter(self, input: &mut I ) -> Iter<Self, PS, FirstMode> { ... }
-    fn partial_iter<'a, 's, M>(self, mode: M, input: &'a mut I, partial_state: &'s mut PS ) -> Iter<'a, Self, &'s mut PS, M> where M: ParseMode  { ... }
     fn left<R>(self) -> Either<Self, R> where R: Parser<Input = I, Output = O> { ... }
     fn right<L>(self) -> Either<L, Self> where L: Parser<Input = I, Output = O> { ... }
 
@@ -52,6 +50,8 @@ pub trait Parser {
 
     // INTERNAL API STUFF / IMPLEMENTING PARSERS YOURSELF
 
+    fn iter(self, input: &mut I ) -> Iter<Self, PS, FirstMode> { ... }
+    fn partial_iter<'a, 's, M>(self, mode: M, input: &'a mut I, partial_state: &'s mut PS ) -> Iter<'a, Self, &'s mut PS, M> where M: ParseMode  { ... }
     fn parse_stream(&mut self, input: &mut I ) -> ParseResult<O, I> { ... }
     fn parse_stream_consumed(&mut self, input: &mut I ) -> ConsumedResult<O, I> { ... }
     fn parse_stream_consumed_partial(&mut self, input: &mut I, state: &mut PS ) -> ConsumedResult<O, I> { ... }
